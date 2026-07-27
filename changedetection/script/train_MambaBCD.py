@@ -61,7 +61,7 @@ class Trainer(object):
             use_checkpoint=config.TRAIN.USE_CHECKPOINT,
             ) 
         self.deep_model = self.deep_model.cuda()
-        self.model_save_path = "/hdd10Ta/chenyf/changemamba/output"
+        self.model_save_path = args.model_param_path
         self.lr = args.learning_rate
         self.epoch = args.max_iters // args.batch_size
 
@@ -115,8 +115,9 @@ class Trainer(object):
                     self.deep_model.eval()
                     rec, pre, oa, f1_score, iou, kc = self.validation()
                     if iou > best_iou:
-                        torch.save(self.deep_model.state_dict(),
-                                   os.path.join(self.model_save_path, f'{itera + 1}_model.pth'))
+                        ckpt_path = os.path.join(self.model_save_path, f'{itera + 1}_model.pth')
+                        torch.save(self.deep_model.state_dict(), ckpt_path + '.tmp')
+                        os.replace(ckpt_path + '.tmp', ckpt_path)
                         best_iou = iou
                         best_round = [rec, pre, oa, f1_score, iou, kc]
                     self.deep_model.train()
