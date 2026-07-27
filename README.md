@@ -404,16 +404,18 @@ same role as ChangeCLIP/SegChange-R1's `val`.
 ## Running
 
 ```bash
-cd changedetection/script
-PYTHONPATH=<repo parent dir> python3 -u train_MambaBCD.py \
-  --cfg ../configs/vssm1/vssm_tiny_224_0229flex.yaml \
-  --pretrained_weight_path <path to MambaBCD_Tiny_*.pth> \
+cd /hdd10Tb/chenyf/MambaCD/changedetection/script
+PYTHONPATH=/hdd10Tb/chenyf python3 -u train_MambaBCD.py \
+  --cfg /hdd10Tb/chenyf/MambaCD/changedetection/configs/vssm1/vssm_tiny_224_0229flex.yaml \
+  --pretrained_weight_path /hdd10Tb/chenyf/MambaCD/pretrained_weight/MambaBCD_Tiny_SYSU_F1_0.8316.pth \
   --dataset SYSU \
-  --train_dataset_path <repo>/data/train --train_data_list_path <repo>/data/train.txt \
-  --test_dataset_path <repo>/data/test --test_data_list_path <repo>/data/test.txt \
+  --train_dataset_path /hdd10Tb/chenyf/MambaCD/data/train --train_data_list_path /hdd10Tb/chenyf/MambaCD/data/train.txt \
+  --test_dataset_path /hdd10Tb/chenyf/MambaCD/data/test --test_data_list_path /hdd10Tb/chenyf/MambaCD/data/test.txt \
   --batch_size 2 --max_iters 80000 \
-  --model_param_path <repo>/work_dirs/rts_ablation
+  --model_param_path /hdd10Tb/chenyf/MambaCD/work_dirs/rts_ablation
 ```
+
+(paths above are this machine's layout; adjust `/hdd10Tb/chenyf/MambaCD` to wherever you clone this repo, and `PYTHONPATH` must point at that clone's *parent* directory since the code imports itself as `MambaCD.changedetection...`)
 
 `--dataset` is only a routing string inside `make_data_loader.py` (matches on substring
 `SYSU`/`LEVIR-CD+`/`WHU` to pick the binary-change-detection dataset class) — it does not need
