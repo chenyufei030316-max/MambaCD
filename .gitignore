@@ -49,3 +49,13 @@ kernels/selective_scan/test_selective_scan_speed.py
 kernels/selective_scan/test_selective_scan_easy.py
 kernels/selective_scan/ssmtriton.py
 test.sh
+
+# RTS ablation experiment artifacts (checkpoints/weights/data are machine-local, not versioned)
+work_dirs/
+pretrained_weight/
+data/train/T1
+data/train/T2
+data/train/GT
+data/test/T1
+data/test/T2
+data/test/GT

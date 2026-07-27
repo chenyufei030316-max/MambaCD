@@ -1,5 +1,5 @@
 import sys
-sys.path.append('/home/songjian/project/MambaCD')
+sys.path.append('/hdd10Ta/chenyf/MambaCD')
 
 import argparse
 import os
@@ -61,8 +61,7 @@ class Trainer(object):
             use_checkpoint=config.TRAIN.USE_CHECKPOINT,
             ) 
         self.deep_model = self.deep_model.cuda()
-        self.model_save_path = os.path.join(args.model_param_path, args.dataset,
-                                            args.model_type + '_' + str(time.time()))
+        self.model_save_path = "/hdd10Ta/chenyf/changemamba/output"
         self.lr = args.learning_rate
         self.epoch = args.max_iters // args.batch_size
 
@@ -86,7 +85,7 @@ class Trainer(object):
                                  weight_decay=args.weight_decay)
 
     def training(self):
-        best_kc = 0.0
+        best_iou = 0.0
         best_round = []
         torch.cuda.empty_cache()
         elem_num = len(self.train_data_loader)
@@ -115,10 +114,10 @@ class Trainer(object):
                 if (itera + 1) % 500 == 0:
                     self.deep_model.eval()
                     rec, pre, oa, f1_score, iou, kc = self.validation()
-                    if kc > best_kc:
+                    if iou > best_iou:
                         torch.save(self.deep_model.state_dict(),
                                    os.path.join(self.model_save_path, f'{itera + 1}_model.pth'))
-                        best_kc = kc
+                        best_iou = iou
                         best_round = [rec, pre, oa, f1_score, iou, kc]
                     self.deep_model.train()
 
@@ -159,7 +158,7 @@ class Trainer(object):
 
 def main():
     parser = argparse.ArgumentParser(description="Training on SYSU/LEVIR-CD+/WHU-CD dataset")
-    parser.add_argument('--cfg', type=str, default='/home/songjian/project/MambaCD/VMamba/classification/configs/vssm1/vssm_base_224.yaml')
+    parser.add_argument('--cfg', type=str, default='/hdd10Ta/chenyf/MambaCD/changedetection/configs/vssm1/vssm_base_224.yaml')
     parser.add_argument(
         "--opts",
         help="Modify config options by adding 'KEY VALUE' pairs. ",
@@ -169,10 +168,10 @@ def main():
     parser.add_argument('--pretrained_weight_path', type=str)
     parser.add_argument('--dataset', type=str, default='SYSU')
     parser.add_argument('--type', type=str, default='train')
-    parser.add_argument('--train_dataset_path', type=str, default='/home/songjian/project/datasets/SYSU/train')
-    parser.add_argument('--train_data_list_path', type=str, default='/home/songjian/project/datasets/SYSU/train_list.txt')
-    parser.add_argument('--test_dataset_path', type=str, default='/home/songjian/project/datasets/SYSU/test')
-    parser.add_argument('--test_data_list_path', type=str, default='/home/songjian/project/datasets/SYSU/test_list.txt')
+    parser.add_argument('--train_dataset_path', type=str, default='/hdd10Ta/chenyf/changemamba/data/train')
+    parser.add_argument('--train_data_list_path', type=str, default='/hdd10Ta/chenyf/changemamba/data/train.txt')
+    parser.add_argument('--test_dataset_path', type=str, default='/hdd10Ta/chenyf/changemamba/data/test')
+    parser.add_argument('--test_data_list_path', type=str, default='/hdd10Ta/chenyf/changemamba/data/test.txt')
     parser.add_argument('--shuffle', type=bool, default=True)
     parser.add_argument('--batch_size', type=int, default=16)
     parser.add_argument('--crop_size', type=int, default=256)
