@@ -382,3 +382,57 @@ This project is based on VMamba ([paper](https://arxiv.org/abs/2401.10166), [cod
 ***For any questions, please feel free to [contact us.](mailto:Qschrx@gmail.com)***
 
 [![Star History Chart](https://api.star-history.com/svg?repos=ChenHongruixuan/MambaCD&type=Date)](https://star-history.com/#ChenHongruixuan/MambaCD&Date)
+---
+
+# RTS Change Detection (this branch)
+
+Arctic retrogressive thaw slump (RTS) change detection with the tiny `ChangeMambaBCD` model
+(VSSM/Mamba backbone), on top of upstream
+[MambaCD/ChangeMamba](https://arxiv.org/pdf/2404.03425.pdf). See the top-level README for
+install/environment setup (conda env `changemamba`).
+
+## Data layout
+
+`data/{train,test}/{T1,T2,GT}` (T1=before, T2=after, GT=change mask, same filename across all
+three, no suffix) plus `data/train.txt` / `data/test.txt` (one filename per line). Data itself
+is not in this repo — `T1`/`T2`/`GT` are expected to be symlinks into the actual dataset.
+
+Note this project's own convention has no separate "val" split name — `test` here is used as
+the periodic validation set during training (evaluated every `--max_iters/... % 500` steps),
+same role as ChangeCLIP/SegChange-R1's `val`.
+
+## Running
+
+```bash
+cd changedetection/script
+PYTHONPATH=<repo parent dir> python3 -u train_MambaBCD.py \
+  --cfg ../configs/vssm1/vssm_tiny_224_0229flex.yaml \
+  --pretrained_weight_path <path to MambaBCD_Tiny_*.pth> \
+  --dataset SYSU \
+  --train_dataset_path <repo>/data/train --train_data_list_path <repo>/data/train.txt \
+  --test_dataset_path <repo>/data/test --test_data_list_path <repo>/data/test.txt \
+  --batch_size 2 --max_iters 80000 \
+  --model_param_path <repo>/work_dirs/rts_ablation
+```
+
+`--dataset` is only a routing string inside `make_data_loader.py` (matches on substring
+`SYSU`/`LEVIR-CD+`/`WHU` to pick the binary-change-detection dataset class) — it does not need
+to match the actual data source. `-u` (unbuffered stdout) matters here: without it, Python
+block-buffers output when redirected to a file, so per-validation metric lines only appear
+once the process exits rather than in real time.
+
+`--max_iters` counts **training samples seen**, not epochs — the 400-image list is cycled and
+truncated to this length. At `--batch_size 2`, `--max_iters 80000` is ~200 passes over the
+data, matching the epoch count used on the SegChange-R1 branch of the sibling `SegChange-R1`
+repo, for comparable training budgets across models.
+
+## Metrics
+
+`changedetection/utils_func/metrics.py::Evaluator` accumulates a confusion matrix via
+`add_batch()` across **every image of the entire validation set** before computing
+Precision/Recall/F1/IoU/Kappa once at the end — same global-aggregation approach used on the
+ChangeCLIP and SegChange-R1 branches of the sibling repos. `Intersection_over_Union()` is
+`confusion_matrix[1,1] / (FP+FN+TP)`, i.e. positive (change) class only.
+
+`train_MambaBCD.py`'s checkpoint selection was changed from Kappa coefficient to IoU
+(`if iou > best_iou`) to match the selection criterion used on the other two branches.
