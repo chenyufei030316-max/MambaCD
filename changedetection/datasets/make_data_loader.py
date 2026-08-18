@@ -11,7 +11,8 @@ import MambaCD.changedetection.datasets.imutils as imutils
 
 
 def img_loader(path):
-    img = np.array(imageio.imread(path), np.float32)
+    from PIL import Image
+    img = np.array(Image.open(path), np.float32)
     return img
 
 
@@ -27,12 +28,15 @@ def one_hot_encoding(image, num_classes=8):
 
 
 class ChangeDetectionDatset(Dataset):
-    def __init__(self, dataset_path, data_list, crop_size, max_iters=None, type='train', data_loader=img_loader):
+    def __init__(self, dataset_path, data_list, crop_size, max_iters=None, type='train', data_loader=img_loader,
+                 mean=None, std=None):
         self.dataset_path = dataset_path
         self.data_list = data_list
         self.loader = data_loader
         self.type = type
         self.data_pro_type = self.type
+        self.mean = mean if mean is not None else [123.675, 116.28, 103.53]
+        self.std = std if std is not None else [58.395, 57.12, 57.375]
 
         if max_iters is not None:
             self.data_list = self.data_list * int(np.ceil(float(max_iters) / len(self.data_list)))
@@ -46,10 +50,10 @@ class ChangeDetectionDatset(Dataset):
             pre_img, post_img, label = imutils.random_flipud(pre_img, post_img, label)
             pre_img, post_img, label = imutils.random_rot(pre_img, post_img, label)
 
-        pre_img = imutils.normalize_img(pre_img)  # imagenet normalization
+        pre_img = imutils.normalize_img(pre_img, mean=self.mean, std=self.std)
         pre_img = np.transpose(pre_img, (2, 0, 1))
 
-        post_img = imutils.normalize_img(post_img)  # imagenet normalization
+        post_img = imutils.normalize_img(post_img, mean=self.mean, std=self.std)
         post_img = np.transpose(post_img, (2, 0, 1))
 
         return pre_img, post_img, label
@@ -276,7 +280,8 @@ class MultimodalDamageAssessmentDatset(Dataset):
 
 def make_data_loader(args, **kwargs):  # **kwargs could be omitted
     if 'SYSU' in args.dataset or 'LEVIR-CD+' in args.dataset or 'WHU' in args.dataset:
-        dataset = ChangeDetectionDatset(args.train_dataset_path, args.train_data_name_list, args.crop_size, args.max_iters, args.type)
+        dataset = ChangeDetectionDatset(args.train_dataset_path, args.train_data_name_list, args.crop_size, args.max_iters, args.type,
+                                         mean=getattr(args, 'norm_mean', None), std=getattr(args, 'norm_std', None))
         # train_sampler = DistributedSampler(dataset, shuffle=True)
         data_loader = DataLoader(dataset, batch_size=args.batch_size, shuffle=args.shuffle, **kwargs, num_workers=16,
                                  drop_last=False)

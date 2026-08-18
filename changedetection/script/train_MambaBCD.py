@@ -1,8 +1,9 @@
 import sys
-sys.path.append('/hdd10Ta/chenyf/MambaCD')
+sys.path.append('/ssd4Tb/chenyf')
 
 import argparse
 import os
+import random
 import time
 
 import numpy as np
@@ -68,18 +69,6 @@ class Trainer(object):
         if not os.path.exists(self.model_save_path):
             os.makedirs(self.model_save_path)
 
-        if args.resume is not None:
-            if not os.path.isfile(args.resume):
-                raise RuntimeError("=> no checkpoint found at '{}'".format(args.resume))
-            checkpoint = torch.load(args.resume)
-            model_dict = {}
-            state_dict = self.deep_model.state_dict()
-            for k, v in checkpoint.items():
-                if k in state_dict:
-                    model_dict[k] = v
-            state_dict.update(model_dict)
-            self.deep_model.load_state_dict(state_dict)
-
         self.optim = optim.AdamW(self.deep_model.parameters(),
                                  lr=args.learning_rate,
                                  weight_decay=args.weight_decay)
@@ -87,6 +76,7 @@ class Trainer(object):
     def training(self):
         best_iou = 0.0
         best_round = []
+        no_improve_evals = 0
         torch.cuda.empty_cache()
         elem_num = len(self.train_data_loader)
         train_enumerator = enumerate(self.train_data_loader)
@@ -120,14 +110,22 @@ class Trainer(object):
                         os.replace(ckpt_path + '.tmp', ckpt_path)
                         best_iou = iou
                         best_round = [rec, pre, oa, f1_score, iou, kc]
+                        no_improve_evals = 0
+                    else:
+                        no_improve_evals += 1
                     self.deep_model.train()
+                    if no_improve_evals >= self.args.early_stop_patience:
+                        print(f'Early stopping at iter {itera + 1}: IoU did not improve for '
+                              f'{self.args.early_stop_patience} evals (best IoU={best_iou:.4f})')
+                        break
 
         print('The accuracy of the best round is ', best_round)
 
     def validation(self):
         print('---------starting evaluation-----------')
         self.evaluator.reset()
-        dataset = ChangeDetectionDatset(self.args.test_dataset_path, self.args.test_data_name_list, 256, None, 'test')
+        dataset = ChangeDetectionDatset(self.args.test_dataset_path, self.args.test_data_name_list, 256, None, 'test',
+                                         mean=self.args.norm_mean, std=self.args.norm_std)
         val_data_loader = DataLoader(dataset, batch_size=1, num_workers=4, drop_last=False)
         torch.cuda.empty_cache()
         
@@ -159,7 +157,7 @@ class Trainer(object):
 
 def main():
     parser = argparse.ArgumentParser(description="Training on SYSU/LEVIR-CD+/WHU-CD dataset")
-    parser.add_argument('--cfg', type=str, default='/hdd10Ta/chenyf/MambaCD/changedetection/configs/vssm1/vssm_base_224.yaml')
+    parser.add_argument('--cfg', type=str, default='/ssd4Tb/chenyf/MambaCD/changedetection/configs/vssm1/vssm_base_224.yaml')
     parser.add_argument(
         "--opts",
         help="Modify config options by adding 'KEY VALUE' pairs. ",
@@ -169,10 +167,10 @@ def main():
     parser.add_argument('--pretrained_weight_path', type=str)
     parser.add_argument('--dataset', type=str, default='SYSU')
     parser.add_argument('--type', type=str, default='train')
-    parser.add_argument('--train_dataset_path', type=str, default='/hdd10Ta/chenyf/changemamba/data/train')
-    parser.add_argument('--train_data_list_path', type=str, default='/hdd10Ta/chenyf/changemamba/data/train.txt')
-    parser.add_argument('--test_dataset_path', type=str, default='/hdd10Ta/chenyf/changemamba/data/test')
-    parser.add_argument('--test_data_list_path', type=str, default='/hdd10Ta/chenyf/changemamba/data/test.txt')
+    parser.add_argument('--train_dataset_path', type=str, default='/ssd4Tb/chenyf/MambaCD/data/train')
+    parser.add_argument('--train_data_list_path', type=str, default='/ssd4Tb/chenyf/MambaCD/data/train.txt')
+    parser.add_argument('--test_dataset_path', type=str, default='/ssd4Tb/chenyf/MambaCD/data/test')
+    parser.add_argument('--test_data_list_path', type=str, default='/ssd4Tb/chenyf/MambaCD/data/test.txt')
     parser.add_argument('--shuffle', type=bool, default=True)
     parser.add_argument('--batch_size', type=int, default=16)
     parser.add_argument('--crop_size', type=int, default=256)
@@ -184,12 +182,23 @@ def main():
     parser.add_argument('--model_type', type=str, default='ChangeMambaBCD')
     parser.add_argument('--model_param_path', type=str, default='../saved_models')
 
-    parser.add_argument('--resume', type=str)
     parser.add_argument('--learning_rate', type=float, default=1e-4)
     parser.add_argument('--momentum', type=float, default=0.9)
     parser.add_argument('--weight_decay', type=float, default=5e-4)
+    parser.add_argument('--seed', type=int, default=42)
+    parser.add_argument('--early_stop_patience', type=int, default=8,
+                         help='stop after this many consecutive 500-iter evals with no IoU improvement')
+    parser.add_argument('--norm_mean', type=str, default=None, help='comma-separated RGB mean, e.g. "118.03,112.55,82.12"')
+    parser.add_argument('--norm_std', type=str, default=None, help='comma-separated RGB std, e.g. "60.15,52.38,50.61"')
 
     args = parser.parse_args()
+    args.norm_mean = [float(x) for x in args.norm_mean.split(',')] if args.norm_mean else None
+    args.norm_std = [float(x) for x in args.norm_std.split(',')] if args.norm_std else None
+
+    random.seed(args.seed)
+    np.random.seed(args.seed)
+    torch.manual_seed(args.seed)
+    torch.cuda.manual_seed_all(args.seed)
     with open(args.train_data_list_path, "r") as f:
         # data_name_list = f.read()
         data_name_list = [data_name.strip() for data_name in f]
